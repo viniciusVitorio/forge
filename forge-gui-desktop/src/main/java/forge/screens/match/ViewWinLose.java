@@ -1,9 +1,11 @@
 package forge.screens.match;
 
 import java.awt.Color;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Point;
+import java.io.File;
 import java.util.List;
 
 import javax.swing.JPanel;
@@ -17,6 +19,8 @@ import forge.game.GameLogEntry;
 import forge.game.GameLogEntryType;
 import forge.game.GameType;
 import forge.game.GameView;
+import forge.gamemodes.extendedlog.ExtendedLogSession;
+import forge.gamemodes.extendedlog.ExtendedLogWriter;
 import forge.gamemodes.tutorial.HowToPlay;
 import forge.gui.SOverlayUtils;
 import forge.gui.UiCommand;
@@ -37,6 +41,7 @@ import forge.toolbox.FSkin.SkinnedLabel;
 import forge.toolbox.FSkin.SkinnedPanel;
 import forge.toolbox.FTextArea;
 import forge.util.Localizer;
+import forge.util.OperatingSystem;
 import net.miginfocom.swing.MigLayout;
 
 public class ViewWinLose implements IWinLoseView<FButton> {
@@ -206,10 +211,31 @@ public class ViewWinLose implements IWinLoseView<FButton> {
 
         pnlLog.add(scrLog, "w 300px!, h 100px!, gap 0 0 10 10");
         pnlLog.add(btnCopyLog, "center, w pref+16, h pref+8");
+        if (!replay && FModel.getPreferences().getPrefBoolean(FPref.UI_EXTENDED_GAME_LOG)) {
+            final int gameId = game0.getId();
+            final FLabel btnOpenExtendedLog = new FLabel.ButtonBuilder()
+                    .text(localizer.getMessage("btnOpenExtendedLog")).build();
+            btnOpenExtendedLog.setCommand((UiCommand) () -> openExtendedLog(gameId));
+            pnlLog.add(btnOpenExtendedLog, "center, w pref+16, h pref+8");
+        }
         pnlLeft.add(pnlLog, "w 100%!");
 
         final String titleOverride = control.getOutcomeTitleOverride();
         lblTitle.setText(titleOverride == null ? (replay ? "Replay: " : "") + composeTitle(game0) : titleOverride);
+    }
+
+    /** The file is written just after this screen opens, so it is looked up on click. */
+    private static void openExtendedLog(final int gameId) {
+        try {
+            final File file = ExtendedLogSession.fileOf(gameId);
+            if (file != null && file.exists() && OperatingSystem.isWindows()) {
+                new ProcessBuilder("explorer.exe", "/select," + file.getAbsolutePath()).start();
+            } else if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(ExtendedLogWriter.directory());
+            }
+        } catch (final Exception e) {
+            System.out.println("Unable to open the extended game log: " + e);
+        }
     }
 
     public final void show() {
