@@ -18,6 +18,11 @@ import forge.util.IHasForgeLog;
  * calls {@link #begin} before the game starts and {@link #finish} after it. A session never throws into the match.
  */
 public final class ExtendedLogSession implements IHasForgeLog {
+    private record Written(int gameId, File file) {}
+
+    /** The last log written, so the end-of-game screen of that game can point at it. */
+    private static volatile Written lastWritten;
+
     private final Game game;
 
     private ExtendedLogSession(final Game game0) {
@@ -45,13 +50,21 @@ public final class ExtendedLogSession implements IHasForgeLog {
         }
     }
 
+    /** The log file of the game with this id, or null when it was not (or not yet) written. */
+    public static File fileOf(final int gameId) {
+        final Written w = lastWritten;
+        return w != null && w.gameId() == gameId ? w.file() : null;
+    }
+
     /** Writes the log when the game ended normally; a game left unfinished writes nothing. */
     public File finish() {
         if (!game.isGameOver()) {
             return null;
         }
         try {
-            return ExtendedLogWriter.write(game);
+            final File file = ExtendedLogWriter.write(game);
+            lastWritten = new Written(game.getId(), file);
+            return file;
         } catch (final IOException | RuntimeException e) {
             guiLog.error(e, "Could not write the extended game log");
             return null;
