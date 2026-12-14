@@ -34,7 +34,7 @@ import forge.util.BuildInfo;
  * is over. Entries written after an undo or rollback checkpoint are dropped together with the game state.
  */
 public class ExtendedGameLog extends IGameEventVisitor.Base<Void> {
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     public static final String HAND = "hand";
     public static final String CARD = "card";

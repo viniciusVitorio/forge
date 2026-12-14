@@ -13,6 +13,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 
 import com.google.gson.stream.JsonWriter;
 
@@ -30,13 +32,16 @@ import forge.localinstance.properties.ForgeConstants;
  * { schemaVersion, gameId, forgeVersion, gameType, startedAt, endedAt,   (times in epoch milliseconds)
  *   players:   [ { id, name, ai } ],
  *   result:    { draw, winnerPlayerId, reason, lastTurn },
- *   events:    [ { id, type, timestamp, turn, phase, playerId, hidden, source?, detail?, cards: { group: [card] },
+ *   cards:     [ { id, name, set, ownerId } ],   (every card of the log once, by id)
+ *   events:    [ { id, type, timestamp, turn, phase, playerId, hidden, source?, detail?, cards: { group: [ref] },
  *                  snapshotId? } ],
  *   snapshots: [ { id, turn, phase, players: [ { playerId, life, librarySize, hand, battlefield, graveyard, exile,
  *                                                manaPool: { W/U/B/R/G/C: n }, untappedManaSources: [id] } ] } ] }
- * card: { id, name, set, ownerId, tapped?, faceDown? }   (tapped / faceDown only when true)
+ * ref: { id, name?, tapped?, faceDown? }
  * </pre>
- * A snapshot has the id of the event that took it.
+ * A ref points into {@code cards}. It has a name only when the card showed another name than its first one there
+ * (a transformed card, for instance), and tapped / faceDown only when true. A snapshot has the id of the event
+ * that took it.
  */
 public final class ExtendedLogWriter {
     static final String EXTENSION = ".json";
@@ -68,6 +73,7 @@ public final class ExtendedLogWriter {
     public static void write(final Game game, final File file) throws IOException {
         final ExtendedGameLog log = game.getExtendedLog();
         final List<ExtendedLogEntry> entries = log.getEntries();
+        final Map<Integer, LoggedCard> cards = dictionary(entries);
         final File tmp = new File(file.getPath() + ".tmp");
         try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8);
              JsonWriter json = new JsonWriter(w)) {
@@ -95,16 +101,23 @@ public final class ExtendedLogWriter {
                         .name("reason").value(r.reason()).name("lastTurn").value(r.lastTurn()).endObject();
             }
 
+            json.name("cards").beginArray();
+            for (final LoggedCard c : cards.values()) {
+                json.beginObject().name("id").value(c.id()).name("name").value(c.name()).name("set")
+                        .value(c.setCode()).name("ownerId").value(c.ownerId()).endObject();
+            }
+            json.endArray();
+
             json.name("events").beginArray();
             for (final ExtendedLogEntry e : entries) {
-                writeEvent(json, e);
+                writeEvent(json, e, cards);
             }
             json.endArray();
 
             json.name("snapshots").beginArray();
             for (final ExtendedLogEntry e : entries) {
                 if (e.snapshot() != null) {
-                    writeSnapshot(json, e.id(), e.snapshot());
+                    writeSnapshot(json, e.id(), e.snapshot(), cards);
                 }
             }
             json.endArray();
@@ -119,7 +132,33 @@ public final class ExtendedLogWriter {
         }
     }
 
-    private static void writeEvent(final JsonWriter json, final ExtendedLogEntry e) throws IOException {
+    /** Each card id with what it was the first time the log saw it. */
+    private static Map<Integer, LoggedCard> dictionary(final List<ExtendedLogEntry> entries) {
+        final Map<Integer, LoggedCard> cards = new TreeMap<>();
+        for (final ExtendedLogEntry e : entries) {
+            for (final List<LoggedCard> group : e.cards().values()) {
+                addAll(cards, group);
+            }
+            if (e.snapshot() != null) {
+                for (final StateSnapshot.PlayerState p : e.snapshot().players()) {
+                    addAll(cards, p.hand());
+                    addAll(cards, p.battlefield());
+                    addAll(cards, p.graveyard());
+                    addAll(cards, p.exile());
+                }
+            }
+        }
+        return cards;
+    }
+
+    private static void addAll(final Map<Integer, LoggedCard> cards, final List<LoggedCard> list) {
+        for (final LoggedCard c : list) {
+            cards.putIfAbsent(c.id(), c);
+        }
+    }
+
+    private static void writeEvent(final JsonWriter json, final ExtendedLogEntry e,
+                                   final Map<Integer, LoggedCard> cards) throws IOException {
         json.beginObject();
         json.name("id").value(e.id());
         json.name("type").value(e.type().name());
@@ -137,7 +176,7 @@ public final class ExtendedLogWriter {
         json.name("cards").beginObject();
         for (final Map.Entry<String, List<LoggedCard>> group : e.cards().entrySet()) {
             json.name(group.getKey());
-            writeCards(json, group.getValue());
+            writeCards(json, group.getValue(), cards);
         }
         json.endObject();
         if (e.snapshot() != null) {
@@ -146,7 +185,8 @@ public final class ExtendedLogWriter {
         json.endObject();
     }
 
-    private static void writeSnapshot(final JsonWriter json, final long id, final StateSnapshot s) throws IOException {
+    private static void writeSnapshot(final JsonWriter json, final long id, final StateSnapshot s,
+                                      final Map<Integer, LoggedCard> cards) throws IOException {
         json.beginObject();
         json.name("id").value(id);
         json.name("turn").value(s.turn());
@@ -158,13 +198,13 @@ public final class ExtendedLogWriter {
             json.name("life").value(p.life());
             json.name("librarySize").value(p.librarySize());
             json.name("hand");
-            writeCards(json, p.hand());
+            writeCards(json, p.hand(), cards);
             json.name("battlefield");
-            writeCards(json, p.battlefield());
+            writeCards(json, p.battlefield(), cards);
             json.name("graveyard");
-            writeCards(json, p.graveyard());
+            writeCards(json, p.graveyard(), cards);
             json.name("exile");
-            writeCards(json, p.exile());
+            writeCards(json, p.exile(), cards);
             json.name("manaPool").beginObject();
             for (final Map.Entry<String, Integer> m : p.manaPool().entrySet()) {
                 json.name(m.getKey()).value(m.getValue());
@@ -181,14 +221,15 @@ public final class ExtendedLogWriter {
         json.endObject();
     }
 
-    private static void writeCards(final JsonWriter json, final List<LoggedCard> cards) throws IOException {
+    private static void writeCards(final JsonWriter json, final List<LoggedCard> list,
+                                   final Map<Integer, LoggedCard> cards) throws IOException {
         json.beginArray();
-        for (final LoggedCard c : cards) {
+        for (final LoggedCard c : list) {
             json.beginObject();
             json.name("id").value(c.id());
-            json.name("name").value(c.name());
-            json.name("set").value(c.setCode());
-            json.name("ownerId").value(c.ownerId());
+            if (!Objects.equals(c.name(), cards.get(c.id()).name())) {
+                json.name("name").value(c.name());
+            }
             if (c.tapped()) {
                 json.name("tapped").value(true);
             }
