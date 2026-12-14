@@ -22,6 +22,7 @@ import forge.game.event.IGameEventVisitor;
 import forge.game.player.Player;
 import forge.game.player.PlayerView;
 import forge.game.player.RegisteredPlayer;
+import forge.gamemodes.extendedlog.ExtendedLogSession;
 import forge.gamemodes.net.NetworkGameEventListener;
 import forge.gamemodes.net.ProtocolGuiGame;
 import forge.gamemodes.net.server.HostingServer;
@@ -297,6 +298,7 @@ public class HostedMatch {
         }
 
         final ReplaySession replay = ReplaySession.begin(game, humanControllers);
+        final ExtendedLogSession extendedLog = ExtendedLogSession.begin(game, humanControllers);
 
         for (final Entry<IGuiGame, Collection<PlayerView>> e : playersPerGui.asMap().entrySet()) {
             e.getKey().openView(new TrackableCollection<>(e.getValue()));
@@ -361,6 +363,9 @@ public class HostedMatch {
 
             if (replay != null) {
                 replay.finish();
+            }
+            if (extendedLog != null) {
+                extendedLog.finish();
             }
 
             // After game is over...
