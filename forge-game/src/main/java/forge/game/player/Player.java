@@ -1103,6 +1103,9 @@ public class Player extends GameEntity implements Comparable<Player> {
             final Pair<CardCollection, CardCollection> lists = getController().arrangeForSurveil(topN);
             final CardCollection toTop = lists.getLeft();
             final CardCollection toGrave = lists.getRight();
+            if (game.getExtendedLog() != null) {
+                game.getExtendedLog().recordSurveil(this, topN, toTop, toGrave, cause);
+            }
 
             int numToGrave = 0;
             int numToTop = 0;
@@ -1220,6 +1223,9 @@ public class Player extends GameEntity implements Comparable<Player> {
                 break;
             }
             drawn.addAll(cards);
+            if (game.getExtendedLog() != null && !cards.isEmpty()) {
+                game.getExtendedLog().recordDraw(this, cards, cause);
+            }
         }
 
         // reveal multiple drawn cards when playing with the top of the library revealed

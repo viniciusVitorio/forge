@@ -64,6 +64,9 @@ public class MulliganService {
 
             mulligans.add(mulligan);
             mulligan.beforeFirstMulligan();
+            if (game.getExtendedLog() != null) {
+                game.getExtendedLog().recordOpeningHand(player);
+            }
         }
     }
 
@@ -88,6 +91,9 @@ public class MulliganService {
                     // conceded during mulligan prompt
                     return;
                 }
+                if (game.getExtendedLog() != null) {
+                    game.getExtendedLog().recordMulliganDecision(p, keep);
+                }
 
                 if (keep) {
                     mulligan.keep();
@@ -103,6 +109,9 @@ public class MulliganService {
     private void runPostMulligans() {
         for (AbstractMulligan mulligan : mulligans) {
             mulligan.afterMulligan();
+            if (game.getExtendedLog() != null) {
+                game.getExtendedLog().recordMulliganKept(mulligan.getPlayer());
+            }
         }
     }
 }

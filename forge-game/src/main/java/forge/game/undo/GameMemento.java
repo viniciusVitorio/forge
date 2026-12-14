@@ -31,8 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class GameMemento {
     private static final String[] WALK = { "forge.game.", "forge.trackable.", "forge.card.CardType" };
     private static final String[] SKIP = { "forge.game.undo.", "forge.game.event.", "forge.game.Match",
-            "forge.game.GameRules", "forge.game.GameLog", "forge.game.player.PlayerController",
-            "forge.game.player.RegisteredPlayer" };
+            "forge.game.GameRules", "forge.game.GameLog", "forge.game.extendedlog.",
+            "forge.game.player.PlayerController", "forge.game.player.RegisteredPlayer" };
 
     private enum Kind { LEAF, OBJECT, ARRAY, COLLECTION, MAP, MULTIMAP, TABLE }
 

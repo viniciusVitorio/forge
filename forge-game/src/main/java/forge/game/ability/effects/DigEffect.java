@@ -238,6 +238,8 @@ public class DigEffect extends SpellAbilityEffect {
                     }
                 }
 
+                final CardCollection looked = game.getExtendedLog() != null && !sa.hasParam("NoLooking")
+                        ? new CardCollection(top) : null;
                 rest.addAll(top);
                 CardCollection valid = top;
                 if (totalCMC) {
@@ -366,6 +368,10 @@ public class DigEffect extends SpellAbilityEffect {
                 }
                 if (sa.hasParam("ForgetOtherRemembered")) {
                     host.clearRemembered();
+                }
+                if (looked != null) {
+                    game.getExtendedLog().recordDig(chooser, looked, movedCards,
+                            "True".equalsIgnoreCase(sa.getParam("Reveal")), sa);
                 }
                 Collections.reverse(movedCards);
 

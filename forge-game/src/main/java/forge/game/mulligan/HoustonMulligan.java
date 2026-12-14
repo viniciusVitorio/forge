@@ -2,6 +2,7 @@ package forge.game.mulligan;
 
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
+import forge.game.card.CardCollectionView;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
 
@@ -35,8 +36,12 @@ public class HoustonMulligan extends AbstractMulligan {
     public void keep() {
         super.keep();
         CardCollection hand = new CardCollection(player.getCardsIn(ZoneType.Hand));
-        for (final Card c : player.getController().tuckCardsViaMulligan(hand, tuckCardsDuringMulligan())) {
+        final CardCollectionView tucked = player.getController().tuckCardsViaMulligan(hand, tuckCardsDuringMulligan());
+        for (final Card c : tucked) {
             player.getGame().getAction().moveToLibrary(c, -1, null);
+        }
+        if (player.getGame().getExtendedLog() != null && !tucked.isEmpty()) {
+            player.getGame().getExtendedLog().recordMulliganBottom(player, tucked);
         }
     }
 
