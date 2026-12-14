@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -61,14 +60,26 @@ public class ExtendedLogWriterTest extends AITest {
         for (final JsonElement el : root.getAsJsonArray("events")) {
             final JsonObject ev = el.getAsJsonObject();
             if ("DRAW".equals(ev.get("type").getAsString())) {
-                final JsonArray card = ev.getAsJsonObject("cards").getAsJsonArray(ExtendedGameLog.CARD);
-                drawFound = card.get(0).getAsJsonObject().get("id").getAsInt() == drawn.getId();
+                final JsonObject ref = ev.getAsJsonObject("cards").getAsJsonArray(ExtendedGameLog.CARD)
+                        .get(0).getAsJsonObject();
+                drawFound = ref.get("id").getAsInt() == drawn.getId();
+                AssertJUnit.assertFalse("names live in the card list, not in each reference", ref.has("name"));
             }
             if ("PRIORITY_SNAPSHOT".equals(ev.get("type").getAsString())) {
                 snapshotId = ev.get("snapshotId").getAsLong();
             }
         }
         AssertJUnit.assertTrue(drawFound);
+
+        boolean listed = false;
+        for (final JsonElement el : root.getAsJsonArray("cards")) {
+            final JsonObject c = el.getAsJsonObject();
+            if (c.get("id").getAsInt() == drawn.getId()) {
+                listed = drawn.getName().equals(c.get("name").getAsString())
+                        && c.get("ownerId").getAsInt() == p.getId();
+            }
+        }
+        AssertJUnit.assertTrue("every referenced card is in the card list", listed);
 
         boolean snapshotFound = false;
         for (final JsonElement el : root.getAsJsonArray("snapshots")) {
