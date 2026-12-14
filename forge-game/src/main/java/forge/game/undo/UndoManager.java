@@ -20,7 +20,7 @@ public final class UndoManager {
     /** OFF: nothing is recorded (no cost). SINGLE_STEP: one undo, then act again. FREE: chain back until a barrier. */
     public enum Mode { OFF, SINGLE_STEP, FREE }
     public static final boolean OWN_TURN_ONLY = false;
-    private record Entry(GameMemento memento, int logSize) {}
+    private record Entry(GameMemento memento, int logSize, int extendedLogSize) {}
 
     private final Deque<Entry> stack = new ArrayDeque<>();   // newest first
     private long randomMark = MyRandom.callCount();
@@ -204,7 +204,7 @@ public final class UndoManager {
         try {
             final GameMemento m = recorder.capture(game);   // slow part, no lock held
             lastObjects = m.objectCount();
-            entry = new Entry(m, game.getGameLog().size());
+            entry = new Entry(m, game.getGameLog().size(), game.getExtendedLogSize());
             lowMemorySkips = 0;
         } catch (final OutOfMemoryError ex) {
             dropHistory("Low memory");
@@ -232,7 +232,7 @@ public final class UndoManager {
      * A snapshot taken just before an action of a player whose actions are not on the undo stack (the AI), so that the
      * action can be taken back if it turns out to be illegal. It is not part of the human undo history.
      */
-    public record Mark(GameMemento memento, int logSize) {}
+    public record Mark(GameMemento memento, int logSize, int extendedLogSize) {}
 
     /**
      * Game thread. Takes a snapshot to roll one action back to with {@link #rollbackTo}, or null when undo is off or
@@ -253,7 +253,7 @@ public final class UndoManager {
             lastObjects = m.objectCount();
             final long decayed = lastStandaloneCaptureBytes - lastStandaloneCaptureBytes / 8L;
             lastStandaloneCaptureBytes = Math.max(m.captureBytes(), decayed);
-            return new Mark(m, game.getGameLog().size());
+            return new Mark(m, game.getGameLog().size(), game.getExtendedLogSize());
         } catch (final RuntimeException | OutOfMemoryError ex) {
             dropHistory("Low memory");
             System.err.println("Could not take a rollback snapshot: " + ex);
@@ -274,6 +274,7 @@ public final class UndoManager {
             game.fireEvent(new GameEventSnapshotRestored(true));
             final boolean restored = mark.memento().restore();
             game.getGameLog().truncateTo(mark.logSize());
+            truncateExtendedLog(game, mark.extendedLogSize());
             clean = restored && mark.memento().problems.isEmpty();
             if (!clean) {
                 System.err.println("Rollback problems: " + mark.memento().problems);
@@ -335,12 +336,19 @@ public final class UndoManager {
             return false;
         }
         game.getGameLog().truncateTo(target.logSize());   // drop log lines written after the checkpoint
+        truncateExtendedLog(game, target.extendedLogSize());
         if (!target.memento().problems.isEmpty()) System.err.println("Undo problems: " + target.memento().problems);
         refreshViews(game);
         game.fireEvent(new GameEventSnapshotRestored(false));
         randomMark = MyRandom.callCount();
         justRestored = true;
         return true;
+    }
+
+    private static void truncateExtendedLog(Game g, int size) {
+        if (g.getExtendedLog() != null) {
+            g.getExtendedLog().truncateTo(size);
+        }
     }
 
     private static void refreshViews(Game g) {

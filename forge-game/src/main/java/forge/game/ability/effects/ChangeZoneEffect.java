@@ -1116,6 +1116,8 @@ public class ChangeZoneEffect extends SpellAbilityEffect {
                 fetchList = (CardCollection)AbilityUtils.filterListByType(fetchList, sa.getParam("ChangeType"), sa);
             }
             fetchList.sort();
+            final CardCollection searchAvailable = searchedLibrary && game.getExtendedLog() != null
+                    ? new CardCollection(fetchList) : null;
 
             if (sa.hasParam("NoShuffle") || "False".equals(sa.getParam("Shuffle"))) {
                 shuffleMandatory = false;
@@ -1284,6 +1286,9 @@ public class ChangeZoneEffect extends SpellAbilityEffect {
                 if (totalCardTypes != null && totCardTypes > 0) {
                     chosenCards.clear();
                 }
+            }
+            if (searchAvailable != null) {
+                game.getExtendedLog().recordLibrarySearch(decider, player, searchAvailable, chosenCards, sa);
             }
 
             if (sa.hasParam("ShuffleChangedPile")) {

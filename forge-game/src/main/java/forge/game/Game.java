@@ -32,6 +32,7 @@ import forge.game.ability.AbilityKey;
 import forge.game.card.*;
 import forge.game.combat.Combat;
 import forge.game.event.Event;
+import forge.game.extendedlog.ExtendedGameLog;
 import forge.game.event.GameEventDayTimeChanged;
 import forge.game.event.GameEventAddLog;
 import forge.game.event.GameEventGameOutcome;
@@ -97,6 +98,7 @@ public class Game {
     private final ReplacementHandler replacementHandler = new ReplacementHandler(this);
     private final EventBus events = new EventBus("game events");
     private final GameLog gameLog = new GameLog();
+    private ExtendedGameLog extendedLog;
 
     private final Zone stackZone = new Zone(ZoneType.Stack, this);
     public int AI_TIMEOUT = 5;
@@ -126,6 +128,7 @@ public class Game {
 
     // If this merges with LKI In the future, it will need to change forms
     private GameSnapshot previousGameState = null;
+    private int previousExtendedLogSize = -1;
     private CardCollection lastStateBattlefield = new CardCollection();
     private CardCollection lastStateGraveyard = new CardCollection();
 
@@ -230,6 +233,7 @@ public class Game {
         if (EXPERIMENTAL_RESTORE_SNAPSHOT) {
             previousGameState = new GameSnapshot(this);
             previousGameState.makeCopy();
+            previousExtendedLogSize = getExtendedLogSize();
         }
     }
 
@@ -240,6 +244,9 @@ public class Game {
         }
 
         previousGameState.restoreGameState(this);
+        if (extendedLog != null) {
+            extendedLog.truncateTo(previousExtendedLogSize);
+        }
         return true;
     }
 
@@ -539,6 +546,24 @@ public class Game {
 
     public final GameLog getGameLog() {
         return gameLog;
+    }
+
+    /** Null unless {@link #enableExtendedLog} was called. */
+    public final ExtendedGameLog getExtendedLog() {
+        return extendedLog;
+    }
+
+    public final ExtendedGameLog enableExtendedLog() {
+        if (extendedLog == null) {
+            extendedLog = new ExtendedGameLog(this);
+            subscribeToEvents(extendedLog);
+        }
+        return extendedLog;
+    }
+
+    /** Rollback checkpoints keep this to drop extended log entries together with the state; -1 when it is off. */
+    public final int getExtendedLogSize() {
+        return extendedLog == null ? -1 : extendedLog.size();
     }
 
     public final Zone getStackZone() {

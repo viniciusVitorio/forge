@@ -2750,6 +2750,9 @@ public class GameAction {
             final CardCollection topN = new CardCollection(p.getCardsIn(ZoneType.Library, e.getValue()));
             ImmutablePair<CardCollection, CardCollection> decision = p.getController().arrangeForScry(topN);
             decisions.put(p, decision);
+            if (game.getExtendedLog() != null) {
+                game.getExtendedLog().recordScry(p, topN, decision.getLeft(), decision.getRight(), cause);
+            }
             int numToTop = decision.getLeft() == null ? 0 : decision.getLeft().size();
             int numToBottom = decision.getRight() == null ? 0 : decision.getRight().size();
 
